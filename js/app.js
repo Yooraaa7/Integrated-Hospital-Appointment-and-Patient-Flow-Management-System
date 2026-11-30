@@ -2347,7 +2347,23 @@ async function initPatientProfile() {
                 throw new Error("Updated profile was not returned.");
             }
 
+            // Update the displayed profile.
             displayPatient(result.patient);
+
+            // Update the cached login user information.
+            const storedUser = getUser();
+
+            if (storedUser) {
+                setUser({
+                    ...storedUser,
+                    name: result.patient.full_name,
+                    identifier: result.patient.email || storedUser.identifier,
+                    dateOfBirth: result.patient.date_of_birth
+                        ? String(result.patient.date_of_birth).slice(0, 10)
+                        : storedUser.dateOfBirth
+                });
+            }
+
             closeEditForm();
 
             alert("Your profile has been updated successfully.");
