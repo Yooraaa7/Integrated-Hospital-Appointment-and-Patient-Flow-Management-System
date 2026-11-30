@@ -1043,7 +1043,7 @@ function initDoctors() {
     const params = new URLSearchParams(location.search);
 
     // Read the selected department ID from the URL.
-    const departmentId = params.get("department_id");
+    let departmentId = params.get("department_id");
 
     function render() {
         const selectedSpecialty = specialty.value;
@@ -1114,16 +1114,33 @@ function initDoctors() {
     specialty.value = params.get("specialty") || "";
     nameInput.value = params.get("name") || "";
 
-    q("#doctorSearchButton").addEventListener("click", render);
+    q("#doctorSearchButton").addEventListener("click", () => {
+        // Search across all hospital doctors.
+        departmentId = null;
+        render();
+    });
 
     q("#doctorShowAll").addEventListener("click", () => {
+        // Remove the department restriction.
+        departmentId = null;
+
+        // Clear both search fields.
         specialty.value = "";
         nameInput.value = "";
+
+        // Display every doctor.
         render();
     });
 
     nameInput.addEventListener("keydown", event => {
-        if (event.key === "Enter") render();
+        if (event.key === "Enter") {
+            event.preventDefault();
+
+            // Search across all hospital departments.
+            departmentId = null;
+
+            render();
+        }
     });
 
     render();
