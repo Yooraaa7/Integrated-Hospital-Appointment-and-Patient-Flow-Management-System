@@ -3478,3 +3478,35 @@ textarea:focus-visible {
     border-color: #22a06b;
     color: #16834f;
 }
+
+
+/* Fix appointment slot container layout */
+#appointmentSlots {
+    display: block;
+    width: 100%;
+}
+
+/* Keep the legend above the time slots */
+#appointmentSlots .slot-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+/* Time slots should use their own grid */
+#appointmentSlots .slot-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    margin-top: 0;
+}
+
+@media (max-width: 600px) {
+    #appointmentSlots .slot-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

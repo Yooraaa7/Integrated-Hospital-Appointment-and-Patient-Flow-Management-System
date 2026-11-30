@@ -463,7 +463,7 @@ function appointmentFromApi(row) {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
 
-        // The current API does not store these fields.
+        // Appointment notes are retrieved from the appointments API.
         notes: row.notes || "",
         queueNumber: null,
         queueStatus: null,
@@ -1589,11 +1589,19 @@ function initAppointment() {
         updateSummary();
     });
 
+    
     doctor.addEventListener("change", () => {
+        const selectedDoctor = doctorById(doctor.value);
+
+        if (selectedDoctor) {
+            specialty.value = selectedDoctor.specialty;
+        }
+
         timeInput.value = "";
         renderSlots();
         updateSummary();
     });
+
 
     dateInput.addEventListener("change", () => {
         timeInput.value = "";

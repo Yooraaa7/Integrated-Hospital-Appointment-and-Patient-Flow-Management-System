@@ -30,10 +30,12 @@ router.get("/", async (req, res) => {
                 a.id,
                 a.external_appointment_id,
                 a.patient_id,
+                a.patient_appointment_number,
                 a.department_id,
                 a.doctor_id,
                 doc.full_name AS doctor_name,
                 a.scheduled_at,
+                a.notes,
                 a.status,
                 a.created_at,
                 a.updated_at,
@@ -106,10 +108,13 @@ router.get("/booked-slots", async (req, res) => {
                    'RESCHEDULED',
                    'CHECKED_IN'
                )
-               AND NOT (
-                   id = $3
-                   AND patient_id = $4
-               )
+               AND (
+                    $3::bigint IS NULL
+                    OR NOT (
+                        id = $3::bigint
+                        AND patient_id = $4
+                    )
+                )
              ORDER BY scheduled_at`,
             [
                 doctorId,
