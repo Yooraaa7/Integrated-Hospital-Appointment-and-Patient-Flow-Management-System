@@ -3393,3 +3393,88 @@ textarea:focus-visible {
         min-height: 120px;
     }
 }
+
+/* Appointment time-slot legend */
+.slot-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    margin-bottom: 14px;
+}
+
+.slot-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #52677e;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.slot-legend-dot {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+    border-radius: 50%;
+}
+
+.slot-legend-dot.past {
+    background: #a0acba;
+}
+
+.slot-legend-dot.booked {
+    background: #dc3545;
+}
+
+.slot-legend-dot.selected {
+    background: #2563eb;
+}
+
+.slot-legend-dot.available {
+    background: #22a06b;
+}
+
+/* Appointment time-slot grid */
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+/* Past slots */
+.slot-btn.slot-past,
+.slot-btn.slot-past:disabled {
+    background: #f1f4f8;
+    border-color: #e4e9ef;
+    color: #a0acba;
+    cursor: not-allowed;
+    text-decoration: line-through;
+    opacity: 1;
+}
+
+/* Booked slots */
+.slot-btn.slot-booked,
+.slot-btn.slot-booked:disabled {
+    background: #fde8e8;
+    border-color: #f3b4b4;
+    color: #c62828;
+    cursor: not-allowed;
+    text-decoration: none;
+    opacity: 1;
+}
+
+/* Patient's currently selected slot */
+.slot-btn.selected,
+.slot-btn.selected:hover {
+    background: #edf4ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    font-weight: 700;
+}
+
+/* Available slots */
+.slot-btn:not(:disabled):not(.selected):hover {
+    background: #f0fdf4;
+    border-color: #22a06b;
+    color: #16834f;
+}

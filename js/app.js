@@ -1432,6 +1432,7 @@ function initAppointment() {
             : "Select your appointment details to see a summary.";
     }
 
+    
     async function renderSlots(selectedTime = "") {
         const selectedDoctor = doctorById(doctor.value);
 
@@ -1452,27 +1453,32 @@ function initAppointment() {
             return;
         }
 
+        let bookedSlots = [];
+
         try {
-            appointments = await fetchPatientAppointments();
+            const params = new URLSearchParams({
+                doctor_id: selectedDoctor.id,
+                date: dateInput.value
+            });
+
+            const bookedData = await patientApiRequest(
+                `/appointments/booked-slots?${params.toString()}`
+            );
+
+            bookedSlots = bookedData.bookedSlots || [];
+
         } catch (error) {
             slots.innerHTML =
                 `<span class="muted-text">${escapeHtml(error.message)}</span>`;
             return;
         }
 
-        slots.innerHTML = available.map(time => {
-            const taken = appointments.some(appointment =>
-                appointment.id !== String(editId || "") &&
-                appointment.doctorId === selectedDoctor.id &&
-                appointment.date === dateInput.value &&
-                appointment.time === time &&
-                !["Cancelled", "Completed", "No Show"].includes(appointment.status)
-            );
-
+        const slotButtons = available.map(time => {
             let timePassed = false;
 
             if (dateInput.value === localToday()) {
                 const [hours, minutes] = time.split(":").map(Number);
+
                 const slotTime = new Date();
                 slotTime.setHours(hours, minutes, 0, 0);
 
@@ -1482,37 +1488,89 @@ function initAppointment() {
                 timePassed = slotTime <= cutoff;
             }
 
-            
-            const unavailable = taken || timePassed;
+            // The patient's original appointment slot remains reserved
+            // while they are rescheduling.
+            const isOriginalSlot =
+                editing &&
+                editing.date === dateInput.value &&
+                editing.time === time;
+
+            const isSelected = selectedTime === time;
+
+            const isBooked =
+                bookedSlots.includes(time) ||
+                (isOriginalSlot && !isSelected);
+
+            let slotClass = "slot-btn";
+            let disabled = false;
+
+            if (timePassed) {
+                slotClass += " slot-past";
+                disabled = true;
+            } else if (isSelected) {
+                slotClass += " selected";
+            } else if (isBooked) {
+                slotClass += " slot-booked";
+                disabled = true;
+            }
 
             return `
                 <button
                     type="button"
-                    class="slot-btn ${selectedTime === time && !unavailable ? "selected" : ""}"
+                    class="${slotClass}"
                     data-time="${escapeHtml(time)}"
-                    ${unavailable ? "disabled" : ""}
+                    ${disabled ? "disabled" : ""}
                 >
                     ${escapeHtml(time)}
                 </button>
             `;
-
         }).join("");
 
-        qa(".slot-btn:not(:disabled)").forEach(button => {
-            button.addEventListener("click", () => {
-                qa(".slot-btn").forEach(item =>
-                    item.classList.remove("selected")
-                );
+        slots.innerHTML = `
+            <div class="slot-legend">
+                <span class="slot-legend-item">
+                    <span class="slot-legend-dot past"></span>
+                    Past time
+                </span>
 
-                button.classList.add("selected");
-                timeInput.value = button.dataset.time;
+                <span class="slot-legend-item">
+                    <span class="slot-legend-dot booked"></span>
+                    Booked
+                </span>
+
+                <span class="slot-legend-item">
+                    <span class="slot-legend-dot selected"></span>
+                    Your selected time
+                </span>
+
+                <span class="slot-legend-item">
+                    <span class="slot-legend-dot available"></span>
+                    Available
+                </span>
+            </div>
+
+            <div class="slot-grid">
+                ${slotButtons}
+            </div>
+        `;
+
+        slots.querySelectorAll(".slot-btn:not(:disabled)").forEach(button => {
+            button.addEventListener("click", () => {
+                const chosenTime = button.dataset.time;
+
+                timeInput.value = chosenTime;
+
+                // Re-render so the newly selected time becomes blue.
+                // The previous rescheduling slot remains reserved.
+                renderSlots(chosenTime);
+
                 updateSummary();
             });
         });
 
         if (
             dateInput.value === localToday() &&
-            qa(".slot-btn:not(:disabled)").length === 0
+            slots.querySelectorAll(".slot-btn:not(:disabled)").length === 0
         ) {
             slots.insertAdjacentHTML(
                 "beforeend",
@@ -1522,6 +1580,7 @@ function initAppointment() {
             );
         }
     }
+
 
     specialty.addEventListener("change", () => {
         fillDoctors();

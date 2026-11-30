@@ -62,6 +62,89 @@ router.get("/", async (req, res) => {
 });
 
 
+// GET /api/appointments/booked-slots
+// Retrieve occupied time slots for a doctor on a selected date.
+router.get("/booked-slots", async (req, res) => {
+    try {
+        const doctorId = String(req.query.doctor_id || "").trim();
+        const date = String(req.query.date || "").trim();
+        const excludeAppointmentId =
+            req.query.exclude_appointment_id
+                ? Number(req.query.exclude_appointment_id)
+                : null;
+
+        if (
+            !doctorId ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            (
+                excludeAppointmentId !== null &&
+                (!Number.isSafeInteger(excludeAppointmentId) ||
+                 excludeAppointmentId <= 0)
+            )
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid doctor and appointment date are required."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT scheduled_at
+             FROM appointments
+             WHERE doctor_id = $1
+               AND scheduled_at >= (
+                   $2::date::timestamp
+                   AT TIME ZONE 'Asia/Kuala_Lumpur'
+               )
+               AND scheduled_at < (
+                   ($2::date + INTERVAL '1 day')::timestamp
+                   AT TIME ZONE 'Asia/Kuala_Lumpur'
+               )
+               AND status IN (
+                   'BOOKED',
+                   'CONFIRMED',
+                   'RESCHEDULED',
+                   'CHECKED_IN'
+               )
+               AND NOT (
+                   id = $3
+                   AND patient_id = $4
+               )
+             ORDER BY scheduled_at`,
+            [
+                doctorId,
+                date,
+                excludeAppointmentId,
+                req.patient.id
+            ]
+        );
+
+        const bookedSlots = result.rows.map(row =>
+            new Date(row.scheduled_at).toLocaleTimeString("en-GB", {
+                timeZone: "Asia/Kuala_Lumpur",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+            })
+        );
+
+        return res.json({
+            success: true,
+            bookedSlots
+        });
+
+    } catch (error) {
+        console.error("Get booked slots failed:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to retrieve booked time slots."
+        });
+    }
+});
+
+
+
 // POST /api/appointments
 // Create a confirmed appointment with a patient-specific number.
 
