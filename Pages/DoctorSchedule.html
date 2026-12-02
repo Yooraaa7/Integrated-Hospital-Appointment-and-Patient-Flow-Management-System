@@ -167,7 +167,6 @@
  
                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin-bottom: 4px;">
                     <label class="check-row"><input type="checkbox" id="allDay"> All day</label>
-                    <label class="check-row"><input type="checkbox" id="notifyAffected" checked> Notify patients with affected appointments</label>
                     <button type="button" class="action-button" id="addBlock"><i class="fa-solid fa-plus"></i> Add</button>
                 </div>
  
@@ -447,7 +446,6 @@
                 from: sd && sd + "T" + (all ? "00:00" : el("startTime").value),
                 to: ed && ed + "T" + (all ? "23:59" : el("endTime").value),
                 note: el("blockNote").value.trim(),
-                notifyAffected: el("notifyAffected").checked
             };
  
             const check = AMS.validateUnavailabilityInput(input);
@@ -532,6 +530,7 @@
             el("doctorMeta").textContent = doctor.id + ", " + doctor.department + ", " + doctor.status;
  
             loadDoctorData();
+            
         })();
     </script>
 
