@@ -7,7 +7,7 @@
         GET   /api/appointments/:id
         POST  /api/appointments                   create
         PUT   /api/appointments/:id               edit / reschedule
-        POST  /api/appointments/:id/cancel        { reason, notifyPatient }
+        POST  /api/appointments/:id/cancel
         PATCH /api/appointments/:id/status        { status: Completed | No-show }
 
     Needs: schedule_tables.sql and appointment_columns.sql run in Neon, and
@@ -33,14 +33,6 @@ const UI_STATUS = uiStatusSql("a");
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_ONLY = /^([01]\d|2[0-3]):[0-5]\d$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// How the appointment ID is built from the department's counter
-// (department_queue_counters.next_appointment_number): APT-CD-0001.
-// Change it here if the group uses another format.
-function makeAppointmentId(departmentCode, number) {
-    return "APT-" + departmentCode + "-" + String(number).padStart(4, "0");
-}
 
 function fail(res, status, message, extra) {
     return res.status(status).json({
@@ -104,8 +96,6 @@ const APPT_COLUMNS = `
     COALESCE(a.external_appointment_id, a.id::text) AS id,
     p.patient_number                                AS patient_id,
     p.full_name                                     AS patient_name,
-    p.email                                         AS email,
-    NULL::text                                      AS phone,
     dep.department_name                            AS department,
     a.doctor_id                                     AS doctor_id,
     d.full_name                                     AS doctor_name,
@@ -303,10 +293,6 @@ function validateInput(body, editing) {
         errors.time = "Select a time slot.";
     }
 
-    if (data.email && !EMAIL.test(String(data.email).trim())) {
-        errors.email = "Enter a valid email address.";
-    }
-
     return errors;
 }
 
@@ -385,30 +371,6 @@ async function inTransaction(work) {
     }
 }
 
-// Next number from the department's counter (the same counter the
-// patient-side booking uses, so IDs never repeat).
-async function nextAppointmentNumber(client, departmentId) {
-    const updated = await client.query(
-        `UPDATE department_queue_counters
-         SET next_appointment_number = next_appointment_number + 1,
-             updated_at = now()
-         WHERE department_id = $1
-         RETURNING next_appointment_number - 1 AS number`,
-        [departmentId]
-    );
-
-    if (updated.rowCount) return updated.rows[0].number;
-
-    await client.query(
-        `INSERT INTO department_queue_counters
-            (department_id, next_number, next_appointment_number, updated_at)
-         VALUES ($1, 1, 2, now())`,
-        [departmentId]
-    );
-
-    return 1;
-}
-
 // ------------------------------------------------------------
 // POST /  create
 // ------------------------------------------------------------
@@ -429,7 +391,7 @@ router.post("/", async (req, res) => {
         const notes = String(body.notes || "").trim() || null;
 
         const created = await inTransaction(async client => {
-            const { departmentId, departmentCode } =
+            const { departmentId } =
                 await resolveDoctor(client, body.department, body.doctorId);
 
             await lockDoctorDate(client, body.doctorId, body.date);
@@ -448,40 +410,37 @@ router.post("/", async (req, res) => {
             if (!patient.rowCount) {
                 patient = await client.query(
                     `INSERT INTO patients
-                        (patient_number, full_name, email, is_active,
+                        (patient_number, full_name, is_active,
                          created_at, updated_at)
                      VALUES ($1, $2, $3, true, now(), now())
                      RETURNING id`,
-                    [patientNumber, patientName, email]
+                    [patientNumber, patientName]
                 );
             }
 
-            const number = await nextAppointmentNumber(client, departmentId);
-
             const inserted = await client.query(
                 `INSERT INTO appointments
-                    (external_appointment_id, patient_id, department_id,
-                     doctor_id, scheduled_at, status, notes, contact_phone,
+                    (patient_id, department_id, doctor_id,
+                     scheduled_at, status, notes,
                      created_at, updated_at)
-                 VALUES ($1, $2, $3, $4,
-                         (($5::date + $6::time)::timestamp
+                 VALUES ($1, $2, $3,
+                         (($4::date + $5::time)::timestamp
                           AT TIME ZONE '${TIME_ZONE}'),
-                         $9, $7, $8, now(), now())
-                 RETURNING external_appointment_id`,
+                         $7, $6, now(), now())
+                 RETURNING id::text AS ref`,
                 [
-                    makeAppointmentId(departmentCode, number),
                     patient.rows[0].id,
                     departmentId,
                     body.doctorId,
                     body.date,
                     body.time,
                     notes,
-                    phone,
                     DB_STATUS["Booked"]
                 ]
             );
 
-            return inserted.rows[0].external_appointment_id;
+            // The appointment ID is the table's own id: 10 -> 11 -> 12.
+            return inserted.rows[0].ref;
         });
 
         res.status(201).json({
@@ -603,19 +562,14 @@ router.put("/:id", async (req, res) => {
 // ------------------------------------------------------------
 router.post("/:id/cancel", async (req, res) => {
     try {
-        const reason =
-            String((req.body && req.body.reason) || "").trim() || null;
-
         const result = await pool.query(
             `UPDATE appointments a
-             SET status = $3,
-                 cancel_reason = $2,
-                 cancelled_at = now(),
+             SET status = $2,
                  updated_at = now()
              WHERE ${BY_REF}
                AND UPPER(a.status) IN (${OPEN_SQL})
              RETURNING COALESCE(a.external_appointment_id, a.id::text) AS ref`,
-            [req.params.id, reason, DB_STATUS["Cancelled"]]
+            [req.params.id, DB_STATUS["Cancelled"]]
         );
 
         if (!result.rowCount) {
