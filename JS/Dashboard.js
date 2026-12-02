@@ -2,11 +2,6 @@ const el = id => document.getElementById(id);
         const esc = AMS_UI.esc;
         const enc = encodeURIComponent;
  
-        const ATTENTION = {
-            OtClash:            { cls: "warning", icon: "fa-triangle-exclamation", link: "Appointments.html?filter=conflict", text: "Review" },
-            FailedNotification: { cls: "danger",  icon: "fa-circle-exclamation",   link: "NotificationLog.html?status=failed", text: "Resend" },
-            Unconfirmed:        { cls: "info",    icon: "fa-hourglass-half",       link: "NotificationCenter.html",            text: "Send reminder" }
-        };
  
         function percent(value) {
             const n = Number(value || 0);
@@ -45,7 +40,6 @@ const el = id => document.getElementById(id);
             "cUpcoming",
             "cCancel",
             "cDuty",
-            "cNotif",
             "scheduleRows",
             "availabilityList",
             "attentionList",
@@ -68,14 +62,6 @@ const el = id => document.getElementById(id);
             el("cCancel").textContent = s.cancellationsToday || 0;
             el("cDuty").textContent = (s.doctorsOnDuty || 0) + " / " + (s.doctorsTotal || 0);
  
-            // The notification card only shows when the server sends notification figures
-            const hasNotifications = s.notificationsSentToday !== undefined && s.notificationsSentToday !== null;
-            el("cardNotif").style.display = hasNotifications ? "" : "none";
- 
-            if (hasNotifications) {
-                el("cNotif").textContent = s.notificationsSentToday;
-                el("cNotifLabel").textContent = "Notifications sent, " + (s.notificationsFailedToday || 0) + " failed";
-            }
         }
  
         function renderSchedule(list) {
